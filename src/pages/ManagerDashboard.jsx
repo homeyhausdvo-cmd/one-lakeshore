@@ -5,7 +5,6 @@ import Ticket from '../components/Ticket'
 export default function ManagerDashboard({ profile }) {
   const [grants, setGrants] = useState([])
   const [selectedGrantId, setSelectedGrantId] = useState(null)
-  const [bills, setBills] = useState([])
   const [guests, setGuests] = useState([])
 
   const [guestForm, setGuestForm] = useState({
@@ -43,16 +42,6 @@ export default function ManagerDashboard({ profile }) {
       setGuests(data || [])
     } else {
       setGuests([])
-    }
-    if (grant.can_billing) {
-      const { data } = await supabase
-        .from('hoa_bills')
-        .select('*')
-        .eq('unit_id', grant.unit_id)
-        .order('due_date', { ascending: false })
-      setBills(data || [])
-    } else {
-      setBills([])
     }
   }
 
@@ -172,7 +161,6 @@ export default function ManagerDashboard({ profile }) {
           <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
             {selectedGrant.can_guests && <span className="occ-badge owner_occupied">Guest Form</span>}
             {selectedGrant.can_permits && <span className="occ-badge long_term_tenant">Work Permits</span>}
-            {selectedGrant.can_billing && <span className="occ-badge str">Billing</span>}
           </div>
         )}
       </div>
@@ -252,22 +240,6 @@ export default function ManagerDashboard({ profile }) {
         </div>
 
         <div className="stack">
-          {selectedGrant?.can_billing && (
-            <div className="card">
-              <h2>Statement of Account</h2>
-              {bills.length === 0 && <div className="empty">No bills on record.</div>}
-              {bills.map((b) => (
-                <div className="list-item" key={b.id}>
-                  <div>
-                    <div className="title">{b.period_label} ({b.bill_type})</div>
-                    <div className="meta">₱{Number(b.amount).toLocaleString()} · due {new Date(b.due_date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
-                  </div>
-                  <span className={`badge ${b.status}`}>{b.status}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
           <div className="card">
             <h2>Your Work Permits</h2>
             {permits.filter((p) => selectedGrant && p.unit_number === selectedGrant.units?.unit_number).length === 0 ? (

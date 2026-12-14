@@ -3,12 +3,6 @@ import { supabase } from '../supabaseClient'
 import Ticket from '../components/Ticket'
 
 const TOWERS = ['Tower 1', 'Tower 2', 'Tower 3', 'Tower 4']
-const BILL_TYPES = [
-  { value: 'hoa', label: 'HOA Dues' },
-  { value: 'electric', label: 'Electric Bill' },
-  { value: 'water', label: 'Water Bill' },
-]
-
 function todayStr() {
   return new Date().toISOString().slice(0, 10)
 }
@@ -18,9 +12,6 @@ export default function OwnerDashboard({ profile }) {
 
   const [units, setUnits] = useState([])
   const [selectedUnitId, setSelectedUnitId] = useState(null)
-  const [bills, setBills] = useState([])
-  const [announcements, setAnnouncements] = useState([])
-  const [maintenance, setMaintenance] = useState([])
   const [guests, setGuests] = useState([])
   const [permits, setPermits] = useState([])
 
@@ -72,11 +63,11 @@ export default function OwnerDashboard({ profile }) {
 
   async function loadUnitData(unitId) {
     if (!unitId) return
-    const [{ data: billsData }, { data: guestsData }] = await Promise.all([
-      supabase.from('hoa_bills').select('*').eq('unit_id', unitId).order('due_date', { ascending: false }),
-      supabase.from('guests').select('*').eq('unit_id', unitId).order('created_at', { ascending: false }),
-    ])
-    setBills(billsData || [])
+    const { data: guestsData } = await supabase
+      .from('guests')
+      .select('*')
+      .eq('unit_id', unitId)
+      .order('created_at', { ascending: false })
     setGuests(guestsData || [])
   }
 
@@ -89,28 +80,8 @@ export default function OwnerDashboard({ profile }) {
     setPermits(data || [])
   }
 
-  async function loadBuildingWide() {
-    const [{ data: annData }, { data: maintData }] = await Promise.all([
-      supabase
-        .from('announcements')
-        .select('*')
-        .order('pinned', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(5),
-      supabase
-        .from('maintenance_schedule')
-        .select('*')
-        .gte('scheduled_date', new Date().toISOString().slice(0, 10))
-        .order('scheduled_date', { ascending: true })
-        .limit(5),
-    ])
-    setAnnouncements(annData || [])
-    setMaintenance(maintData || [])
-  }
-
   useEffect(() => {
     loadUnits()
-    loadBuildingWide()
     loadPermits()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -384,9 +355,6 @@ export default function OwnerDashboard({ profile }) {
         <button className={activeTab === 'dashboard' ? 'active' : ''} onClick={() => setActiveTab('dashboard')}>
           Dashboard
         </button>
-        <button className={activeTab === 'billing' ? 'active' : ''} onClick={() => setActiveTab('billing')}>
-          Billing
-        </button>
         <button className={activeTab === 'forms' ? 'active' : ''} onClick={() => setActiveTab('forms')}>
           Forms
         </button>
@@ -433,102 +401,6 @@ export default function OwnerDashboard({ profile }) {
               ))}
             </div>
           </div>
-
-          <div className="stack">
-            <div className="card">
-              <h2>Announcements</h2>
-              {announcements.length ? (
-                announcements.map((a) => (
-                  <div className="list-item" key={a.id}>
-                    <div>
-                      <div className="title">
-                        {a.title}
-                        {a.pinned && <span className="pin">PINNED</span>}
-                      </div>
-                      <div className="meta">{a.body}</div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="empty">No announcements yet.</div>
-              )}
-            </div>
-
-            <div className="card">
-              <h2>Maintenance Schedule</h2>
-              {maintenance.length ? (
-                maintenance.map((m) => (
-                  <div className="list-item" key={m.id}>
-                    <div>
-                      <div className="title">{m.title}</div>
-                      <div className="meta">
-                        {m.area}
-                        {m.scheduled_time ? `, ${m.scheduled_time}` : ''}
-                      </div>
-                    </div>
-                    <div className="date-chip">
-                      {new Date(m.scheduled_date + 'T00:00:00').toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="empty">Nothing scheduled.</div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'billing' && (
-        <div className="stack">
-          {BILL_TYPES.map((bt) => {
-            const typeBills = bills.filter((b) => b.bill_type === bt.value)
-            const latest = typeBills[0]
-            return (
-              <div className="card" key={bt.value}>
-                <h2>{bt.label}</h2>
-                {latest ? (
-                  <>
-                    <div className="dues-row">
-                      <div className="dues-amount">₱{Number(latest.amount).toLocaleString()}</div>
-                      <span className={`badge ${latest.status}`}>{latest.status}</span>
-                    </div>
-                    <div className="dues-meta">
-                      For {latest.period_label} · Due{' '}
-                      {new Date(latest.due_date + 'T00:00:00').toLocaleDateString('en-US', {
-                        month: 'long',
-                        day: 'numeric',
-                      })}
-                    </div>
-                    {typeBills.length > 1 && (
-                      <div style={{ marginTop: 14, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
-                        {typeBills.slice(1).map((b) => (
-                          <div className="list-item" key={b.id}>
-                            <div>
-                              <div className="title">{b.period_label}</div>
-                              <div className="meta">
-                                ₱{Number(b.amount).toLocaleString()} · due{' '}
-                                {new Date(b.due_date + 'T00:00:00').toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                })}
-                              </div>
-                            </div>
-                            <span className={`badge ${b.status}`}>{b.status}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="empty">No {bt.label.toLowerCase()} on record.</div>
-                )}
-              </div>
-            )
-          })}
         </div>
       )}
 
@@ -715,15 +587,6 @@ export default function OwnerDashboard({ profile }) {
                 />
                 <label htmlFor="can_permits">Work Permit Form — submit & view permits for this unit</label>
               </div>
-              <div className="checkbox-row">
-                <input
-                  type="checkbox"
-                  id="can_billing"
-                  checked={grantForm.can_billing}
-                  onChange={(e) => setGrantForm({ ...grantForm, can_billing: e.target.checked })}
-                />
-                <label htmlFor="can_billing">Billing — view Statement of Account (HOA / Electric / Water)</label>
-              </div>
               {grantError && <div className="error-text">{grantError}</div>}
               <button className="btn btn-primary" disabled={grantSubmitting}>
                 {grantSubmitting ? 'Granting…' : 'Grant access'}
@@ -747,7 +610,6 @@ export default function OwnerDashboard({ profile }) {
                   <div className="meta" style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                     {g.can_guests && <span className="occ-badge owner_occupied">Guest Form</span>}
                     {g.can_permits && <span className="occ-badge long_term_tenant">Work Permits</span>}
-                    {g.can_billing && <span className="occ-badge str">Billing</span>}
                   </div>
                   <button className="link-btn danger" style={{ marginTop: 8 }} onClick={() => revokeGrant(g.id)}>
                     Revoke access
